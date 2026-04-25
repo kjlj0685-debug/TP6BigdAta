@@ -1,0 +1,1345 @@
+
+Microsoft Windows [Version 10.0.26200.8246]
+(c) Microsoft Corporation. All rights reserved.
+
+C:\Program Files\Docker\Docker>docker ps
+CONTAINER ID   IMAGE               COMMAND                  CREATED        STATUS        PORTS                                         NAMES
+446938fe169d   cassandra:latest    "docker-entrypoint.s…"   27 hours ago   Up 27 hours   0.0.0.0:9042->9042/tcp, [::]:9042->9042/tcp   mon-cassandra
+21246b534a93   tp_docker-server    "python server.py"       7 days ago     Up 7 days     0.0.0.0:5000->5000/tcp, [::]:5000->5000/tcp   tp_docker-server-1
+be82161963c1   tp_docker-sensor    "python sensor.py"       7 days ago     Up 7 days                                                   tp_docker-sensor-1
+d0988ea5ee2a   eclipse-mosquitto   "/docker-entrypoint.…"   7 days ago     Up 7 days     0.0.0.0:1883->1883/tcp, [::]:1883->1883/tcp   mqtt
+
+C:\Program Files\Docker\Docker>docker exec -it mon-cassandra cqlsh
+
+ATTENTION: All commands will be saved to history file: /root/.cassandra/cqlsh_history
+This may include sensitive information such as passwords.
+To disable history, use --disable-history or set 'disabled = true' in the [history] section of cqlshrc.
+See https://cassandra.apache.org/doc/latest/tools/cqlsh.html for more information.
+
+Connected to Test Cluster at 127.0.0.1:9042
+[cqlsh 6.2.0 | Cassandra 5.0.8 | CQL spec 3.4.7 | Native protocol v5]
+Use HELP for help.
+cqlsh> CREATE KEYSPACE IF NOT EXISTS resto_NY
+   ... WITH REPLICATION = {
+   ...   'class': 'SimpleStrategy',
+   ...   'replication_factor': 1
+   ... };
+cqlsh> USE resto_NY;
+cqlsh:resto_ny> CREATE TABLE Restaurant (
+            ...   id INT,
+            ...   name VARCHAR,
+            ...   borough VARCHAR,
+            ...   buildingnum VARCHAR,
+            ...   street VARCHAR,
+            ...   zipcode INT,
+            ...   phone TEXT,
+            ...   cuisinetype VARCHAR,
+            ...   PRIMARY KEY (id)
+            ... );
+AlreadyExists: Table 'resto_ny.restaurant' already exists
+cqlsh:resto_ny> CREATE TABLE Inspection (
+            ...   idrestaurant INT,
+            ...   inspectiondate DATE,
+            ...   violationcode VARCHAR,
+            ...   violationdescription VARCHAR,
+            ...   criticalflag VARCHAR,
+            ...   score INT,
+            ...   grade VARCHAR,
+            ...   PRIMARY KEY (idrestaurant, inspectiondate)
+            ... );
+AlreadyExists: Table 'resto_ny.inspection' already exists
+cqlsh:resto_ny> docker cp "C:\Users\kenwq\Documents\tpi\restaurants.csv" mon-cassandra:/
+            ... exit
+            ...
+            ...
+cqlsh:resto_ny> exit
+
+C:\Program Files\Docker\Docker>docker cp "C:\Users\kenwq\Documents\tpi\restaurants.csv" mon-cassandra:/
+Successfully copied 2.11MB to mon-cassandra:/
+
+C:\Program Files\Docker\Docker>docker cp "C:\Users\kenwq\Documents\tpi\restaurants_inspections.csv" mon-cassandra:/
+Successfully copied 82.5MB to mon-cassandra:/
+
+C:\Program Files\Docker\Docker>docker exec -it mon-cassandra bash
+root@446938fe169d:/# ls /
+bin   etc                                             lib    mnt   restaurants.csv              run   sys  var
+boot  home                                            lib64  opt   restaurants_inspections.csv  sbin  tmp
+dev   import_resto_ny_restaurant.err.20260422_205645  media  proc  root                         srv   usr
+root@446938fe169d:/# exit
+exit
+
+C:\Program Files\Docker\Docker>docker exec -it mon-cassandra cqlsh
+
+ATTENTION: All commands will be saved to history file: /root/.cassandra/cqlsh_history
+This may include sensitive information such as passwords.
+To disable history, use --disable-history or set 'disabled = true' in the [history] section of cqlshrc.
+See https://cassandra.apache.org/doc/latest/tools/cqlsh.html for more information.
+
+Connected to Test Cluster at 127.0.0.1:9042
+[cqlsh 6.2.0 | Cassandra 5.0.8 | CQL spec 3.4.7 | Native protocol v5]
+Use HELP for help.
+cqlsh> USE resto_NY;
+cqlsh:resto_ny> COPY Restaurant (id, name, borough, buildingnum, street, zipcode, phone, cuisinetype)
+            ... FROM '/restaurants.csv'
+            ... WITH DELIMITER=',';
+Using 7 child processes
+
+Starting copy of resto_ny.restaurant with columns [id, name, borough, buildingnum, street, zipcode, phone, cuisinetype].
+Processed: 25624 rows; Rate:   12359 rows/s; Avg. rate:   11630 rows/s
+25624 rows imported from 1 files in 0 day, 0 hour, 0 minute, and 2.203 seconds (0 skipped).
+cqlsh:resto_ny> COPY Inspection (idrestaurant, inspectiondate, violationcode, violationdescription, criticalflag, score, grade)
+            ... FROM '/restaurants_inspections.csv'
+            ... WITH DELIMITER=',';
+Using 7 child processes
+
+Starting copy of resto_ny.inspection with columns [idrestaurant, inspectiondate, violationcode, violationdescription, criticalflag, score, grade].
+Processed: 441712 rows; Rate:   19975 rows/s; Avg. rate:   38939 rows/s
+441712 rows imported from 1 files in 0 day, 0 hour, 0 minute, and 11.344 seconds (0 skipped).
+cqlsh:resto_ny> SELECT COUNT(*) FROM Restaurant;
+
+ count
+-------
+ 25624
+
+(1 rows)
+
+Warnings :
+Aggregation query used without partition key
+
+cqlsh:resto_ny> SELECT COUNT(*) FROM Inspection;
+
+ count
+--------
+ 149818
+
+(1 rows)
+
+Warnings :
+Aggregation query used without partition key
+
+cqlsh:resto_ny> USE resto_NY;
+cqlsh:resto_ny> SELECT * FROM Restaurant;
+
+ id       | borough       | buildingnum | cuisinetype                                                      | name                                             | phone      | street                      | zipcode
+----------+---------------+-------------+------------------------------------------------------------------+--------------------------------------------------+------------+-----------------------------+---------
+ 40786914 | STATEN ISLAND |        1465 |                                                         American |                                    BOSTON MARKET | 7188151198 |               FOREST AVENUE |   10302
+ 40366162 |        QUEENS |       11909 |                                                         American |                                 LENIHAN'S SALOON | 7188469770 |             ATLANTIC AVENUE |   11418
+ 41692194 |     MANHATTAN |         360 |                                                             Thai |                                    BANGKOK HOUSE | 2125415943 |            WEST   46 STREET |   10036
+ 41430956 |      BROOKLYN |        2225 |                                                        Caribbean |                                TJ'S TASTY CORNER | 7184844783 |               TILDEN AVENUE |   11226
+ 41395531 |        QUEENS |         126 |                                                         American |                                NATHAN'S HOT DOGS | 7185958100 |            ROOSEVELT AVENUE |   11368
+ 50005384 | STATEN ISLAND |         271 |                                                          Chinese |                                      YUMMY YUMMY | 7184425888 |           PORT RICHMOND AVE |   10302
+ 50005858 |      BROOKLYN |        6005 |                                                          Chinese |                                   KING'S KITCHEN | 7188531388 |          FORT HAMILTON PKWY |   11219
+ 40962612 |     MANHATTAN |         164 |                                                          Italian |                                            CESCA | 2127876300 |            WEST   75 STREET |   10023
+ 40995404 |     MANHATTAN |        4195 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                EL GUANACO RESTAURANT & PUPUSERIA | 2127955400 |                    BROADWAY |   10033
+ 40368763 |     MANHATTAN |         111 |                                                         American |                                        THE BROOK | 2127537020 |            EAST   54 STREET |   10022
+ 50019260 |      BROOKLYN |         604 |                                                     Delicatessen |                               LEO'S DELI & GRILL | 3474629400 |                  E 102ND ST |   11236
+ 50015473 |     MANHATTAN |          90 |                                                         Japanese |                        KAEDE JAPANESE RESTAURANT | 2127668686 |                 CHAMBERS ST |   10007
+ 41704055 |         BRONX |        1788 |                                                            Pizza |                                      JOHNS PIZZA | 7188220201 |          WESTCHESTER AVENUE |   10472
+ 40860476 |        QUEENS |        9109 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                           RICE & BEANS LECHONERA | 7187400265 |       SPRINGFIELD BOULEVARD |   11428
+ 50044741 | STATEN ISLAND |        1203 |                                                           Indian |                                   INDIAN EXPRESS | 7184426673 |                  HYLAN BLVD |   10305
+ 41630020 |     MANHATTAN |         341 |                                                      Continental |                         DOUBLETREE GREENHOUSE 36 | 2125428990 |            WEST   36 STREET |   10018
+ 41569081 |         BRONX |        2002 |                                                          Mexican |                                         VIDAELVA | 7186841333 |      CROSS BRONX EXPRESSWAY |   10472
+ 50048575 |        QUEENS |       16120 |                                                          Chinese |                        TK VILLAGE BAKERY COMPANY | 7183590015 |               NORTHERN BLVD |   11358
+ 41569184 |     MANHATTAN |         321 |                                                         American |                                              BKB | 2128611038 |            EAST   73 STREET |   10021
+ 41710788 |        QUEENS |      136-20 |                                                            Asian |                                           SPRING | 7183958073 |                   38 AVENUE |   11354
+ 41443240 |     MANHATTAN |          40 |                                                           Donuts |                                   DUNKIN' DONUTS | 2122542055 |           UNION SQUARE EAST |   10003
+ 41517701 |         BRONX |        5981 |                                                          Chicken |                                     PLANET WINGS | 7188849464 |                    BROADWAY |   10471
+ 50015747 |         BRONX |        3035 |                                                          Chinese |                    NEW CHINA RESTAURANT WANG INC | 7182922493 |                     3RD AVE |   10455
+ 50009349 |      BROOKLYN |        1708 |                                                            Asian |                                 JIN SUSHI & THAI | 7183363887 |                   E 16TH ST |   11229
+ 50011687 |        QUEENS |        1641 |                                                 Chinese/Japanese |                           JADE ASIAN EXPRESS INC | 7183818878 |                 WOODBINE ST |   11385
+ 41483427 |     MANHATTAN |        1109 |                                                          Italian |                                TIELLA RESTAURANT | 2125880100 |                    1 AVENUE |   10065
+ 41615509 |     MANHATTAN |         107 |                                   Sandwiches/Salads/Mixed Buffet |                                           SUBWAY | 2122217003 |            WEST   37 STREET |   10018
+ 41450562 |     MANHATTAN |         924 |                                                           French |                                          MATISSE | 2125469300 |                    2 AVENUE |   10022
+ 50037966 |         BRONX |        2449 |                                                          Spanish |                                     FRESH FRUTII | 3472718932 |                 CRESTON AVE |   10468
+ 40380628 |        QUEENS |        6568 |                                                    Pizza/Italian |                                    PISA PIZZERIA | 7183816368 |               MYRTLE AVENUE |   11385
+ 41376760 |     MANHATTAN |         187 |                                                           Bakery |                                PATISSERIE CLAUDE | 2122555911 |            WEST    4 STREET |   10014
+ 41332375 |     MANHATTAN |         233 |                                  Ice Cream, Gelato, Yogurt, Ices |                                             GROM | 2122061738 |             BLEECKER STREET |   10014
+ 41231284 |     MANHATTAN |         173 |                                                         American |                                        WESTVILLE | 2126772033 |                    AVENUE A |   10009
+ 41428195 |        QUEENS |       11136 |                                                            Pizza |                                 FARMERS PIZZERIA | 7184641500 |           FARMERS BOULEVARD |   11412
+ 50005784 |        QUEENS |        9706 |                                                          Spanish |     ORGANIC FOOD, NATURAL JUICES AND COFFEE SHOP | 9174201425 |               ROOSEVELT AVE |   11368
+ 41409366 |     MANHATTAN |          11 |                                                    Jewish/Kosher |                                          CAFE 11 | 2124252233 |                    BROADWAY |   10004
+ 50052502 |     MANHATTAN |         150 |                                                         American | COMMUNITY DINING HALL AT MCKEON HALL FORDAM UNIV | 6463465110 |                   W 62ND ST |   10023
+ 50001970 |      BROOKLYN |        1591 |                                                         American |                              CROWN FRIED CHICKEN | 7184536433 |                    BROADWAY |   11207
+ 50037419 |      BROOKLYN |           1 |                                                 CafÃ©/Coffee/Tea |                                  BROOKLYN CAFE 1 | 7184851111 |               BROOKDALE PLZ |   11212
+ 50046836 |        QUEENS |        6507 |                                                         American |                            MINT JUICERY AND YOGO | 3478134357 |              WOODHAVEN BLVD |   11374
+ 41642313 |         BRONX |        155B |                                                           Bakery |                                   LA ROSA BAKERY | 7182934153 |            EAST  170 STREET |   10452
+ 40388419 |     MANHATTAN |        2859 |                                                            Pizza |                         FAMOUS FAMIGLIA PIZZERIA | 2128651234 |                    BROADWAY |   10025
+ 41229180 |     MANHATTAN |         186 |                                                    Pizza/Italian |                               FRANCESCO PIZZERIA | 2127210066 |             COLUMBUS AVENUE |   10023
+ 50008086 |        QUEENS |       14615 |                                                          Chinese |                                 NO. 1 YUMMY TACO | 7188481288 |               ROCKAWAY BLVD |   11436
+ 41306360 |      BROOKLYN |        3325 |                                                          Mexican |                             CRESCENT COFFEE SHOP | 7182773780 |               FULTON STREET |   11208
+ 50046219 |      BROOKLYN |         492 |                                                    Mediterranean |                      LA ROYALE BEER BURGER HOUSE | 3476894378 |                     5TH AVE |   11215
+ 41298198 |        QUEENS |       13618 |                                                           Bakery |                                    FAY DA BAKERY | 7183211759 |                   39 AVENUE |   11354
+ 50033104 |     MANHATTAN |          83 |                                                         American |                                HILLTOP PERK DELI | 6466435187 |                   HAVEN AVE |   10032
+ 41685325 |      BROOKLYN |         615 |                                                         American |                               CONNECTICUT MUFFIN | 3473053872 |             NOSTRAND AVENUE |   11216
+ 41049219 |         BRONX |         941 |                                                          Chicken |                        KENNEDY CHICKEN AND PIZZA | 7188602295 |            INTERVALE AVENUE |   10459
+ 41567020 |      BROOKLYN |          67 |                                                           Salads |                              GREENSTREETS SALADS | 3474057956 |               IRVING AVENUE |   11237
+ 50050334 |     MANHATTAN |           1 |                                                            Other |                               BLUE BOTTLE COFFEE | 5106533394 |             ROCKEFELLER PLZ |   10020
+ 50041073 |      BROOKLYN |         251 |                                                         American |                                        THE TOPAZ | 3477707217 |                BUSHWICK AVE |   11206
+ 50033938 |     MANHATTAN |         109 |                                                          Mexican |                                     R & J LOUNGE | 6467855832 |                  E 116TH ST |   10029
+ 41583458 |     MANHATTAN |         780 |                                                           Bakery |                               SPRINKLES CUPCAKES | 2122078375 |            LEXINGTON AVENUE |   10065
+ 40969326 |      BROOKLYN |         369 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                                   LA GUARIDA BAR | 9179518643 |                   36 STREET |   11232
+ 50035012 |      BROOKLYN |       1876A |                                                        Soul Food |                               MAMA ROZ SOUL FOOD | 3477898135 |                   FULTON ST |   11233
+ 41688653 |     MANHATTAN |           1 |                                                 CafÃ©/Coffee/Tea |                                  STARBUCK COFFEE | 2123461283 |                  PACE PLAZA |   10038
+ 50054647 |      BROOKLYN |         807 |                                                           Bakery |                                 HONG KONG BAKERY | 9174557883 |                     42ND ST |   11232
+ 50032618 |        QUEENS |        4108 |                                                           Korean |                           DAEJI DAEJI KOREAN BBQ | 7188866797 |                    149TH PL |   11355
+ 50036072 |     MANHATTAN |        1351 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                                LUISA CHIMICHURRY | 2127811489 |          SAINT NICHOLAS AVE |   10033
+ 40700724 |     MANHATTAN |         165 |                                                          Italian |                                   SCALINI FEDELI | 2125280400 |                DUANE STREET |   10013
+ 50046157 |        QUEENS |        9245 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |      GREEN APPLE FOOD COURT /LATIN MEXICAN GRILL | 7186588887 |           GUY R BREWER BLVD |   11433
+ 41250691 |     MANHATTAN |         421 |                                                       Sandwiches |                                           SUBWAY | 2125322720 |                    2 AVENUE |   10010
+ 40371807 |        QUEENS |        4619 |                                                          Italian |                 AUNT BELLA'S REST OF LITTLE NECK | 7182254700 |            MARATHON PARKWAY |   11362
+ 41574344 |     MANHATTAN |          28 |                                                           French |                                          ALMANAC | 2129327566 |              7 AVENUE SOUTH |   10014
+ 41495616 |      BROOKLYN |         NKA |                                                         American |                       BROOKLYN BRIDGE GARDEN BAR | 3474248211 |        BROOKLYN BRIDGE PARK |   11201
+ 50037658 |     MANHATTAN |        1613 |                                                    Mediterranean |                                   HUMMUS KITCHEN | 2129880347 |                     2ND AVE |   10028
+ 41679915 | STATEN ISLAND |         272 |                                                          Mexican |                                 LA NUEVA CANASTA | 3474249647 |                   SAND LANE |   10305
+ 50048338 |        QUEENS |       13822 |                                                          Chinese |                                    DRAGON PALACE | 7187121300 |                FARMERS BLVD |   11434
+ 50007940 |     MANHATTAN |         225 |                                                         American |                                  LITTLE MUENSTER | 2127860186 |                  LIBERTY ST |   10281
+ 50013363 |         BRONX |        4513 |                                                         American |                        KELLY COMMONS MARKETPLACE | 7188627737 |      MANHATTAN COLLEGE PKWY |   10471
+ 40744238 |         BRONX |         151 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                           PICANTERIA EL BOTECITO | 7184017366 |          BRUCKNER BOULEVARD |   10454
+ 50012829 |      BROOKLYN |         232 |                                                 CafÃ©/Coffee/Tea |                                      THE CANTINE | 9175737765 |                      3RD ST |   11215
+ 40608422 |         BRONX |           1 |                                                         American |                        BEDFORD CAFE & RESTAURANT | 7183653416 | EAST BEDFORD PARK BOULEVARD |   10468
+ 41561546 |        QUEENS |         905 |                                                           Bakery |                                    RUDY'S BAKERY | 7188215890 |               SENECA AVENUE |   11385
+ 41576416 |     MANHATTAN |         237 |                                                         Japanese |                                            JUKAI | 2125889788 |            EAST   53 STREET |   10022
+ 40958136 |        QUEENS |           0 |                                                         American |                           SIX BLOCKS BAKERY CAFE | 7186519494 |           LAGUARDIA AIRPORT |   11369
+ 50007413 |        QUEENS |       16519 |                                                           Korean |                                FLUSHING BANGGANE | 7187622799 |               NORTHERN BLVD |   11358
+ 50009019 |     MANHATTAN |        1306 |                                                           Salads |                                       JUST SALAD | 2122441111 |                     1ST AVE |   10021
+ 50000419 |     MANHATTAN |       43-45 |                                                         American |                                      NATUREWORKS | 2123333020 |                 W 55 STREET |   10019
+ 41283984 | STATEN ISLAND |         150 |                                                       Sandwiches |                                           SUBWAY | 7187271777 |                  BAY STREET |   10301
+ 40364576 |     MANHATTAN |         311 |                                                           French |                                     TOUT VA BIEN | 2122650190 |            WEST   51 STREET |   10019
+ 40378774 |        QUEENS |        6967 |                                                         American |                                       FAME DINER | 7184784674 |                GRAND AVENUE |   11378
+ 50049009 |     MANHATTAN |          42 |                                                            Other |                        RESTAURANT ASSOCIATES LLC | 3477582694 |                    BROADWAY |   10004
+ 50049046 |        QUEENS |       15412 |                                                           Indian |                                     NAAN & GRILL | 7184134842 |               ROCKAWAY BLVD |   11434
+ 41718215 |     MANHATTAN |         251 |                                                         Japanese |                                   YAKITORI TOTTO | 2122454555 |            WEST   55 STREET |   10019
+ 50000095 |     MANHATTAN |         255 |                                                          Chinese |                          NEW JING HUI RESTAURANT | 2122838118 |                 W. 148TH ST |   10039
+ 50044781 |     MANHATTAN |         328 |                                                 CafÃ©/Coffee/Tea |                                 TERREMOTO COFFEE | 2122434300 |                   W 15TH ST |   10011
+ 50056581 |      BROOKLYN |         224 |                                                            Other |                                    THE GUMBO BRO | 2124016944 |                ATLANTIC AVE |   11201
+ 41362423 |        QUEENS |           0 |                                                         American |                      CIBO EXPRESS GOURMET MARKET | 6464835087 |           JFK INTL. AIRPORT |   11430
+ 41252214 |     MANHATTAN |         310 |                                                         American |                                       LAZY POINT | 2124637406 |               SPRING STREET |   10013
+ 41708947 |        QUEENS |        4914 |                                                         American |                         SECRETS GENTLEMAN'S CLUB | 6463533242 |            QUEENS BOULEVARD |   11377
+ 41350559 |         BRONX |          60 |                                                       Hamburgers |           BURGER KING, POPEYES LOUISIANA KITCHEN | 7188223678 |           METROPOLITAN OVAL |   10462
+ 50043150 |     MANHATTAN |         609 |                                                       Sandwiches |                                BETWEEN THE BREAD | 2127651687 |                   W 27TH ST |   10001
+ 50041565 |        QUEENS |        3125 |                                                            Pizza |                                 Sicilia Pizzeria | 3477068525 |                 THOMSON AVE |   11101
+ 50039126 |      BROOKLYN |         201 |                                  Ice Cream, Gelato, Yogurt, Ices |                                DAVEY'S ICE CREAM | 6462458414 |                 BEDFORD AVE |   11211
+ 41186217 |     MANHATTAN |          90 |                                                         American |                                   THE LITTLE OWL | 2127414695 |              BEDFORD STREET |   10014
+ 50044421 |     MANHATTAN |        4961 |                                                         Armenian |                                      GARDEN CAFE | 3478658750 |                    BROADWAY |   10034
+ 50051009 |         BRONX |        2367 |                                                    Pizza/Italian |                               BEST ITALIAN PIZZA | 7189336780 |             GRAND CONCOURSE |   10468
+
+---MORE---
+cqlsh:resto_ny> SELECT name FROM Restaurant;
+
+ name
+--------------------------------------------------
+                                    BOSTON MARKET
+                                 LENIHAN'S SALOON
+                                    BANGKOK HOUSE
+                                TJ'S TASTY CORNER
+                                NATHAN'S HOT DOGS
+                                      YUMMY YUMMY
+                                   KING'S KITCHEN
+                                            CESCA
+                EL GUANACO RESTAURANT & PUPUSERIA
+                                        THE BROOK
+                               LEO'S DELI & GRILL
+                        KAEDE JAPANESE RESTAURANT
+                                      JOHNS PIZZA
+                           RICE & BEANS LECHONERA
+                                   INDIAN EXPRESS
+                         DOUBLETREE GREENHOUSE 36
+                                         VIDAELVA
+                        TK VILLAGE BAKERY COMPANY
+                                              BKB
+                                           SPRING
+                                   DUNKIN' DONUTS
+                                     PLANET WINGS
+                    NEW CHINA RESTAURANT WANG INC
+                                 JIN SUSHI & THAI
+                           JADE ASIAN EXPRESS INC
+                                TIELLA RESTAURANT
+                                           SUBWAY
+                                          MATISSE
+                                     FRESH FRUTII
+                                    PISA PIZZERIA
+                                PATISSERIE CLAUDE
+                                             GROM
+                                        WESTVILLE
+                                 FARMERS PIZZERIA
+     ORGANIC FOOD, NATURAL JUICES AND COFFEE SHOP
+                                          CAFE 11
+ COMMUNITY DINING HALL AT MCKEON HALL FORDAM UNIV
+                              CROWN FRIED CHICKEN
+                                  BROOKLYN CAFE 1
+                            MINT JUICERY AND YOGO
+                                   LA ROSA BAKERY
+                         FAMOUS FAMIGLIA PIZZERIA
+                               FRANCESCO PIZZERIA
+                                 NO. 1 YUMMY TACO
+                             CRESCENT COFFEE SHOP
+                      LA ROYALE BEER BURGER HOUSE
+                                    FAY DA BAKERY
+                                HILLTOP PERK DELI
+                               CONNECTICUT MUFFIN
+                        KENNEDY CHICKEN AND PIZZA
+                              GREENSTREETS SALADS
+                               BLUE BOTTLE COFFEE
+                                        THE TOPAZ
+                                     R & J LOUNGE
+                               SPRINKLES CUPCAKES
+                                   LA GUARIDA BAR
+                               MAMA ROZ SOUL FOOD
+                                  STARBUCK COFFEE
+                                 HONG KONG BAKERY
+                           DAEJI DAEJI KOREAN BBQ
+                                LUISA CHIMICHURRY
+                                   SCALINI FEDELI
+      GREEN APPLE FOOD COURT /LATIN MEXICAN GRILL
+                                           SUBWAY
+                 AUNT BELLA'S REST OF LITTLE NECK
+                                          ALMANAC
+                       BROOKLYN BRIDGE GARDEN BAR
+                                   HUMMUS KITCHEN
+                                 LA NUEVA CANASTA
+                                    DRAGON PALACE
+                                  LITTLE MUENSTER
+                        KELLY COMMONS MARKETPLACE
+                           PICANTERIA EL BOTECITO
+                                      THE CANTINE
+                        BEDFORD CAFE & RESTAURANT
+                                    RUDY'S BAKERY
+                                            JUKAI
+                           SIX BLOCKS BAKERY CAFE
+                                FLUSHING BANGGANE
+                                       JUST SALAD
+                                      NATUREWORKS
+                                           SUBWAY
+                                     TOUT VA BIEN
+                                       FAME DINER
+                        RESTAURANT ASSOCIATES LLC
+                                     NAAN & GRILL
+                                   YAKITORI TOTTO
+                          NEW JING HUI RESTAURANT
+                                 TERREMOTO COFFEE
+                                    THE GUMBO BRO
+                      CIBO EXPRESS GOURMET MARKET
+                                       LAZY POINT
+                         SECRETS GENTLEMAN'S CLUB
+           BURGER KING, POPEYES LOUISIANA KITCHEN
+                                BETWEEN THE BREAD
+                                 Sicilia Pizzeria
+                                DAVEY'S ICE CREAM
+                                   THE LITTLE OWL
+                                      GARDEN CAFE
+                               BEST ITALIAN PIZZA
+
+---MORE---
+cqlsh:resto_ny>
+cqlsh:resto_ny> SELECT name, borough
+            ... FROM Restaurant
+            ... WHERE id = 41569764;
+
+ name    | borough
+---------+----------
+ BACCHUS | BROOKLYN
+
+(1 rows)
+cqlsh:resto_ny> SELECT inspectiondate, grade
+            ... FROM Inspection
+            ... WHERE idrestaurant = 41569764;
+
+ inspectiondate | grade
+----------------+-------
+     2013-06-27 |  null
+     2013-07-08 |     A
+     2013-12-26 |  null
+     2014-02-05 |     A
+     2014-07-17 |  null
+     2014-08-06 |     A
+     2015-01-08 |     A
+     2016-02-25 |     A
+
+(8 rows)
+cqlsh:resto_ny> CREATE INDEX ON Restaurant(cuisinetype);
+InvalidRequest: Error from server: code=2200 [Invalid query] message="Index restaurant_cuisinetype_idx is a duplicate of existing index fk_restaurant_cuisine"
+cqlsh:resto_ny> SELECT name
+            ... FROM Restaurant
+            ... WHERE cuisinetype = 'French';
+
+ name
+--------------------------------
+                        MATISSE
+                        ALMANAC
+                   TOUT VA BIEN
+                          FELIX
+             CREPES ON COLUMBUS
+               THE BARONESS BAR
+                     THE SIMONE
+                      FP BAKERY
+                  VIN ET FLEURS
+       CAFE BOULUD/BAR PLEIADES
+                        COCOTTE
+                  Bourgeois Pig
+              DELICE & SARRASIN
+               LA TARTE FLAMBEE
+                   JEAN GEORGES
+                     MAISON MAY
+                         DANIEL
+                    SAJU BISTRO
+              LE PAIN QUOTIDIEN
+                     CAFE CLUNY
+                         BIN 71
+                 CREPES CELSTES
+                 JOYCE BAKESHOP
+         THE FOX AND THE CREPES
+                      CAFE LOUP
+                   ROUGE TOMATE
+                    LE PERIGORD
+                 NOGLU NEW YORK
+               BLISS 46  BISTRO
+                       PASCALOU
+                        BUVETTE
+              LE PAIN QUOTIDIEN
+ UNION CLUB OF CITY OF NEW YORK
+                CAFE LUXEMBOURG
+                       TISSERIE
+              LE PAIN QUOTIDIEN
+                      BAGATELLE
+                 PARIS BAGUETTE
+              LE PAIN QUOTIDIEN
+                  CAFE D'ALSACE
+                       KING BEE
+                   LA BERGAMOTE
+         TOCQUEVILLE RESTAURANT
+               BISTRO CHAT NOIR
+                 MADISON BISTRO
+               57TH BELLE HOUSE
+        LA MIRABELLE RESTAURANT
+         LE TRAIN BLEU & B CAFE
+              HUDSON CLEARWATER
+                          CHERI
+                       VAUCLUSE
+               PARDON MY FRENCH
+                 L' ANTAGONISTE
+                 MADAME SOU SOU
+                     THE BOUNTY
+                 DUET BRASSERIE
+                  MAISON KAYSER
+           DIRTY PIERRES BISTRO
+  L'AILE OU LA CUISSE (L'A.O.C)
+                     ABC COCINA
+           FRENCH CAFE GOURMAND
+                 BISTRO VENDOME
+                    LE COQ RICO
+              THE LITTLE PRINCE
+                      LE COUCOU
+                  TURKS & FROGS
+                     MAISON MAY
+                     Le Village
+               DOMAINE WINE BAR
+                         B CAFE
+             LUCIEN RESTAURAUNT
+       SEL ET POIVRE RESTAURANT
+                 PETITE ABEILLE
+                         RAMONA
+                         BOULEY
+                QUATORZE BISTRO
+          BONJOUR CREPES & WINE
+                         CAMAJE
+               CHICKEN PROVENCE
+                      LAFAYETTE
+                  VIVE LA CREPE
+                          ORSAY
+                  CHEZ NAPOLEAN
+                 CHEZ JOSEPHINE
+          LA BONNE SOUPE BISTRO
+           BALTHAZAR RESTAURANT
+                   LA MANGEOIRE
+               LA BOITE EN BOIS
+                     PETIT OVEN
+            CHOKOLAT PATISSERIE
+                    VAN LEEUWEN
+            CANNELLE PATISSERIE
+                      BISTRO SK
+                     MONTMARTRE
+                  VIN SUR VINGT
+              HEADLESS HORSEMAN
+            PETROSSIAN BOUTIQUE
+            BREUKELEN BRASSERIE
+                  GOLDEN CREPES
+                     LE BARATIN
+
+---MORE---
+cqlsh:resto_ny> SELECT name
+            ... FROM Restaurant
+            ... WHERE borough = 'BROOKLYN' ALLOW FILTERING;
+
+ name
+--------------------------------------------
+                          TJ'S TASTY CORNER
+                             KING'S KITCHEN
+                         LEO'S DELI & GRILL
+                           JIN SUSHI & THAI
+                        CROWN FRIED CHICKEN
+                            BROOKLYN CAFE 1
+                       CRESCENT COFFEE SHOP
+                LA ROYALE BEER BURGER HOUSE
+                         CONNECTICUT MUFFIN
+                        GREENSTREETS SALADS
+                                  THE TOPAZ
+                             LA GUARIDA BAR
+                         MAMA ROZ SOUL FOOD
+                           HONG KONG BAKERY
+                 BROOKLYN BRIDGE GARDEN BAR
+                                THE CANTINE
+                              THE GUMBO BRO
+                          DAVEY'S ICE CREAM
+                        CROWN FRIED CHICKEN
+                                THAI TONY'S
+                               CHINA DRAGON
+                           KNAPP BAGEL CAFE
+                     SCHNITZI SCHNITZEL BAR
+                            INDIGO MURPHY'S
+                    EDDIE JR'S SPORT LOUNGE
+                       EL GRAN MAR DE PLATA
+                               MALAY BAKERY
+                EL NUEVO BARZOLA RESTAURANT
+                         PURITAN RESTAURANT
+                          EL CHARRO POBLANO
+                        HOLIDAY INN EXPRESS
+                                     SUBWAY
+                          BREUCKELEN COLONY
+                                SILENT BARN
+                                     BATATA
+                               WHITE CASTLE
+                          BUBBLE TEA- B.B.Q
+                         RED SUN RESTAURANT
+                                    OUTPOST
+                           ROCCO'S PIZZERIA
+                   SAPPORO JAPANESE CUISINE
+                              CAMILA'S CAFE
+                                 ZOMBIE HUT
+                                     SUBWAY
+                              EAST MET WEST
+                                   BOOMWICH
+                                 MCDONALD'S
+                                        KFC
+                NEW HONG KONG RESTAURANT II
+                                SHAKE SHACK
+                              NABLUS SWEETS
+                                WOLF & LAMB
+                            BARCEY'S COFFEE
+                          KALINA RESTAURANT
+                            ARMANDO'S PIZZA
+                        SING WAH RESTAURANT
+              EL TEQUILERO BAR & RESTAURANT
+                                  KONDITORI
+                           SWEETLEAF COFFEE
+                         NEW ZHANG'S GARDEN
+                                   VAQUEROS
+                         LIU'S SHANGHAI INC
+               LA CEMITA MEXICAN GRILL CORP
+                                COURT ORDER
+                      EL PASO MEXICAN GRILL
+                                   SCOPELLO
+ VETERANS OF FOREIGN WARS POST #107 CANTEEN
+                                      RASOI
+                                   MIRAKUYA
+                               AGRA HEIGHTS
+                                HAAGEN-DAZS
+                                 TYGERSHARK
+             COURT STREET GROCERS HERO SHOP
+                                 MUCHMORE'S
+                             DUNKIN' DONUTS
+                             FAMILY KITCHEN
+                       ANARKALI INDIAN FOOD
+                                        GFC
+        TONY'S PIZZA, JERK CHICKEN AND FISH
+                       PETITE FLEURY BAKERY
+                                    PIQUANT
+                    CHEZ MACOULE RESTAURANT
+                    FOOTPRINTS CAFE EXPRESS
+                                      PANDA
+                             DUNKIN' DONUTS
+                   KINARA INDIAN RESTAURANT
+                         TEPANGO RESTAURANT
+                                   FRANNY'S
+                               FRANKIES 457
+                                   re.union
+                                   JAM ROCK
+                   983 BUSHWICK LIVING ROOM
+                              PROPELLERHEAD
+                              HOPE & ANCHOR
+                                IKHOFI CAFE
+                                   THE VALE
+                         YOSSIS GLATT SUSHI
+                                 BLANK CAFE
+                                   KI SUSHI
+                                     SUBWAY
+
+---MORE---
+Connected to Test Cluster at 127.0.0.1:9042
+[cqlsh 6.2.0 | Cassandra 5.0.8 | CQL spec 3.4.7 | Native protocol v5]
+Use HELP for help.
+cqlsh> USE resto_NY;
+cqlsh:resto_ny> SELECT * FROM Restaurant;
+
+ id       | borough       | buildingnum | cuisinetype                                                      | name                                             | phone      | street                      | zipcode
+----------+---------------+-------------+------------------------------------------------------------------+--------------------------------------------------+------------+-----------------------------+---------
+ 40786914 | STATEN ISLAND |        1465 |                                                         American |                                    BOSTON MARKET | 7188151198 |               FOREST AVENUE |   10302
+ 40366162 |        QUEENS |       11909 |                                                         American |                                 LENIHAN'S SALOON | 7188469770 |             ATLANTIC AVENUE |   11418
+ 41692194 |     MANHATTAN |         360 |                                                             Thai |                                    BANGKOK HOUSE | 2125415943 |            WEST   46 STREET |   10036
+ 41430956 |      BROOKLYN |        2225 |                                                        Caribbean |                                TJ'S TASTY CORNER | 7184844783 |               TILDEN AVENUE |   11226
+ 41395531 |        QUEENS |         126 |                                                         American |                                NATHAN'S HOT DOGS | 7185958100 |            ROOSEVELT AVENUE |   11368
+ 50005384 | STATEN ISLAND |         271 |                                                          Chinese |                                      YUMMY YUMMY | 7184425888 |           PORT RICHMOND AVE |   10302
+ 50005858 |      BROOKLYN |        6005 |                                                          Chinese |                                   KING'S KITCHEN | 7188531388 |          FORT HAMILTON PKWY |   11219
+ 40962612 |     MANHATTAN |         164 |                                                          Italian |                                            CESCA | 2127876300 |            WEST   75 STREET |   10023
+ 40995404 |     MANHATTAN |        4195 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                EL GUANACO RESTAURANT & PUPUSERIA | 2127955400 |                    BROADWAY |   10033
+ 40368763 |     MANHATTAN |         111 |                                                         American |                                        THE BROOK | 2127537020 |            EAST   54 STREET |   10022
+ 50019260 |      BROOKLYN |         604 |                                                     Delicatessen |                               LEO'S DELI & GRILL | 3474629400 |                  E 102ND ST |   11236
+ 50015473 |     MANHATTAN |          90 |                                                         Japanese |                        KAEDE JAPANESE RESTAURANT | 2127668686 |                 CHAMBERS ST |   10007
+ 41704055 |         BRONX |        1788 |                                                            Pizza |                                      JOHNS PIZZA | 7188220201 |          WESTCHESTER AVENUE |   10472
+ 40860476 |        QUEENS |        9109 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                           RICE & BEANS LECHONERA | 7187400265 |       SPRINGFIELD BOULEVARD |   11428
+ 50044741 | STATEN ISLAND |        1203 |                                                           Indian |                                   INDIAN EXPRESS | 7184426673 |                  HYLAN BLVD |   10305
+ 41630020 |     MANHATTAN |         341 |                                                      Continental |                         DOUBLETREE GREENHOUSE 36 | 2125428990 |            WEST   36 STREET |   10018
+ 41569081 |         BRONX |        2002 |                                                          Mexican |                                         VIDAELVA | 7186841333 |      CROSS BRONX EXPRESSWAY |   10472
+ 50048575 |        QUEENS |       16120 |                                                          Chinese |                        TK VILLAGE BAKERY COMPANY | 7183590015 |               NORTHERN BLVD |   11358
+ 41569184 |     MANHATTAN |         321 |                                                         American |                                              BKB | 2128611038 |            EAST   73 STREET |   10021
+ 41710788 |        QUEENS |      136-20 |                                                            Asian |                                           SPRING | 7183958073 |                   38 AVENUE |   11354
+ 41443240 |     MANHATTAN |          40 |                                                           Donuts |                                   DUNKIN' DONUTS | 2122542055 |           UNION SQUARE EAST |   10003
+ 41517701 |         BRONX |        5981 |                                                          Chicken |                                     PLANET WINGS | 7188849464 |                    BROADWAY |   10471
+ 50015747 |         BRONX |        3035 |                                                          Chinese |                    NEW CHINA RESTAURANT WANG INC | 7182922493 |                     3RD AVE |   10455
+ 50009349 |      BROOKLYN |        1708 |                                                            Asian |                                 JIN SUSHI & THAI | 7183363887 |                   E 16TH ST |   11229
+ 50011687 |        QUEENS |        1641 |                                                 Chinese/Japanese |                           JADE ASIAN EXPRESS INC | 7183818878 |                 WOODBINE ST |   11385
+ 41483427 |     MANHATTAN |        1109 |                                                          Italian |                                TIELLA RESTAURANT | 2125880100 |                    1 AVENUE |   10065
+ 41615509 |     MANHATTAN |         107 |                                   Sandwiches/Salads/Mixed Buffet |                                           SUBWAY | 2122217003 |            WEST   37 STREET |   10018
+ 41450562 |     MANHATTAN |         924 |                                                           French |                                          MATISSE | 2125469300 |                    2 AVENUE |   10022
+ 50037966 |         BRONX |        2449 |                                                          Spanish |                                     FRESH FRUTII | 3472718932 |                 CRESTON AVE |   10468
+ 40380628 |        QUEENS |        6568 |                                                    Pizza/Italian |                                    PISA PIZZERIA | 7183816368 |               MYRTLE AVENUE |   11385
+ 41376760 |     MANHATTAN |         187 |                                                           Bakery |                                PATISSERIE CLAUDE | 2122555911 |            WEST    4 STREET |   10014
+ 41332375 |     MANHATTAN |         233 |                                  Ice Cream, Gelato, Yogurt, Ices |                                             GROM | 2122061738 |             BLEECKER STREET |   10014
+ 41231284 |     MANHATTAN |         173 |                                                         American |                                        WESTVILLE | 2126772033 |                    AVENUE A |   10009
+ 41428195 |        QUEENS |       11136 |                                                            Pizza |                                 FARMERS PIZZERIA | 7184641500 |           FARMERS BOULEVARD |   11412
+ 50005784 |        QUEENS |        9706 |                                                          Spanish |     ORGANIC FOOD, NATURAL JUICES AND COFFEE SHOP | 9174201425 |               ROOSEVELT AVE |   11368
+ 41409366 |     MANHATTAN |          11 |                                                    Jewish/Kosher |                                          CAFE 11 | 2124252233 |                    BROADWAY |   10004
+ 50052502 |     MANHATTAN |         150 |                                                         American | COMMUNITY DINING HALL AT MCKEON HALL FORDAM UNIV | 6463465110 |                   W 62ND ST |   10023
+ 50001970 |      BROOKLYN |        1591 |                                                         American |                              CROWN FRIED CHICKEN | 7184536433 |                    BROADWAY |   11207
+ 50037419 |      BROOKLYN |           1 |                                                 CafÃ©/Coffee/Tea |                                  BROOKLYN CAFE 1 | 7184851111 |               BROOKDALE PLZ |   11212
+ 50046836 |        QUEENS |        6507 |                                                         American |                            MINT JUICERY AND YOGO | 3478134357 |              WOODHAVEN BLVD |   11374
+ 41642313 |         BRONX |        155B |                                                           Bakery |                                   LA ROSA BAKERY | 7182934153 |            EAST  170 STREET |   10452
+ 40388419 |     MANHATTAN |        2859 |                                                            Pizza |                         FAMOUS FAMIGLIA PIZZERIA | 2128651234 |                    BROADWAY |   10025
+ 41229180 |     MANHATTAN |         186 |                                                    Pizza/Italian |                               FRANCESCO PIZZERIA | 2127210066 |             COLUMBUS AVENUE |   10023
+ 50008086 |        QUEENS |       14615 |                                                          Chinese |                                 NO. 1 YUMMY TACO | 7188481288 |               ROCKAWAY BLVD |   11436
+ 41306360 |      BROOKLYN |        3325 |                                                          Mexican |                             CRESCENT COFFEE SHOP | 7182773780 |               FULTON STREET |   11208
+ 50046219 |      BROOKLYN |         492 |                                                    Mediterranean |                      LA ROYALE BEER BURGER HOUSE | 3476894378 |                     5TH AVE |   11215
+ 41298198 |        QUEENS |       13618 |                                                           Bakery |                                    FAY DA BAKERY | 7183211759 |                   39 AVENUE |   11354
+ 50033104 |     MANHATTAN |          83 |                                                         American |                                HILLTOP PERK DELI | 6466435187 |                   HAVEN AVE |   10032
+ 41685325 |      BROOKLYN |         615 |                                                         American |                               CONNECTICUT MUFFIN | 3473053872 |             NOSTRAND AVENUE |   11216
+ 41049219 |         BRONX |         941 |                                                          Chicken |                        KENNEDY CHICKEN AND PIZZA | 7188602295 |            INTERVALE AVENUE |   10459
+ 41567020 |      BROOKLYN |          67 |                                                           Salads |                              GREENSTREETS SALADS | 3474057956 |               IRVING AVENUE |   11237
+ 50050334 |     MANHATTAN |           1 |                                                            Other |                               BLUE BOTTLE COFFEE | 5106533394 |             ROCKEFELLER PLZ |   10020
+ 50041073 |      BROOKLYN |         251 |                                                         American |                                        THE TOPAZ | 3477707217 |                BUSHWICK AVE |   11206
+ 50033938 |     MANHATTAN |         109 |                                                          Mexican |                                     R & J LOUNGE | 6467855832 |                  E 116TH ST |   10029
+ 41583458 |     MANHATTAN |         780 |                                                           Bakery |                               SPRINKLES CUPCAKES | 2122078375 |            LEXINGTON AVENUE |   10065
+ 40969326 |      BROOKLYN |         369 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                                   LA GUARIDA BAR | 9179518643 |                   36 STREET |   11232
+ 50035012 |      BROOKLYN |       1876A |                                                        Soul Food |                               MAMA ROZ SOUL FOOD | 3477898135 |                   FULTON ST |   11233
+ 41688653 |     MANHATTAN |           1 |                                                 CafÃ©/Coffee/Tea |                                  STARBUCK COFFEE | 2123461283 |                  PACE PLAZA |   10038
+ 50054647 |      BROOKLYN |         807 |                                                           Bakery |                                 HONG KONG BAKERY | 9174557883 |                     42ND ST |   11232
+ 50032618 |        QUEENS |        4108 |                                                           Korean |                           DAEJI DAEJI KOREAN BBQ | 7188866797 |                    149TH PL |   11355
+ 50036072 |     MANHATTAN |        1351 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                                LUISA CHIMICHURRY | 2127811489 |          SAINT NICHOLAS AVE |   10033
+ 40700724 |     MANHATTAN |         165 |                                                          Italian |                                   SCALINI FEDELI | 2125280400 |                DUANE STREET |   10013
+ 50046157 |        QUEENS |        9245 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |      GREEN APPLE FOOD COURT /LATIN MEXICAN GRILL | 7186588887 |           GUY R BREWER BLVD |   11433
+ 41250691 |     MANHATTAN |         421 |                                                       Sandwiches |                                           SUBWAY | 2125322720 |                    2 AVENUE |   10010
+ 40371807 |        QUEENS |        4619 |                                                          Italian |                 AUNT BELLA'S REST OF LITTLE NECK | 7182254700 |            MARATHON PARKWAY |   11362
+ 41574344 |     MANHATTAN |          28 |                                                           French |                                          ALMANAC | 2129327566 |              7 AVENUE SOUTH |   10014
+ 41495616 |      BROOKLYN |         NKA |                                                         American |                       BROOKLYN BRIDGE GARDEN BAR | 3474248211 |        BROOKLYN BRIDGE PARK |   11201
+ 50037658 |     MANHATTAN |        1613 |                                                    Mediterranean |                                   HUMMUS KITCHEN | 2129880347 |                     2ND AVE |   10028
+ 41679915 | STATEN ISLAND |         272 |                                                          Mexican |                                 LA NUEVA CANASTA | 3474249647 |                   SAND LANE |   10305
+ 50048338 |        QUEENS |       13822 |                                                          Chinese |                                    DRAGON PALACE | 7187121300 |                FARMERS BLVD |   11434
+ 50007940 |     MANHATTAN |         225 |                                                         American |                                  LITTLE MUENSTER | 2127860186 |                  LIBERTY ST |   10281
+ 50013363 |         BRONX |        4513 |                                                         American |                        KELLY COMMONS MARKETPLACE | 7188627737 |      MANHATTAN COLLEGE PKWY |   10471
+ 40744238 |         BRONX |         151 | Latin (Cuban, Dominican, Puerto Rican, South & Central American) |                           PICANTERIA EL BOTECITO | 7184017366 |          BRUCKNER BOULEVARD |   10454
+ 50012829 |      BROOKLYN |         232 |                                                 CafÃ©/Coffee/Tea |                                      THE CANTINE | 9175737765 |                      3RD ST |   11215
+ 40608422 |         BRONX |           1 |                                                         American |                        BEDFORD CAFE & RESTAURANT | 7183653416 | EAST BEDFORD PARK BOULEVARD |   10468
+ 41561546 |        QUEENS |         905 |                                                           Bakery |                                    RUDY'S BAKERY | 7188215890 |               SENECA AVENUE |   11385
+ 41576416 |     MANHATTAN |         237 |                                                         Japanese |                                            JUKAI | 2125889788 |            EAST   53 STREET |   10022
+ 40958136 |        QUEENS |           0 |                                                         American |                           SIX BLOCKS BAKERY CAFE | 7186519494 |           LAGUARDIA AIRPORT |   11369
+ 50007413 |        QUEENS |       16519 |                                                           Korean |                                FLUSHING BANGGANE | 7187622799 |               NORTHERN BLVD |   11358
+ 50009019 |     MANHATTAN |        1306 |                                                           Salads |                                       JUST SALAD | 2122441111 |                     1ST AVE |   10021
+ 50000419 |     MANHATTAN |       43-45 |                                                         American |                                      NATUREWORKS | 2123333020 |                 W 55 STREET |   10019
+ 41283984 | STATEN ISLAND |         150 |                                                       Sandwiches |                                           SUBWAY | 7187271777 |                  BAY STREET |   10301
+ 40364576 |     MANHATTAN |         311 |                                                           French |                                     TOUT VA BIEN | 2122650190 |            WEST   51 STREET |   10019
+ 40378774 |        QUEENS |        6967 |                                                         American |                                       FAME DINER | 7184784674 |                GRAND AVENUE |   11378
+ 50049009 |     MANHATTAN |          42 |                                                            Other |                        RESTAURANT ASSOCIATES LLC | 3477582694 |                    BROADWAY |   10004
+ 50049046 |        QUEENS |       15412 |                                                           Indian |                                     NAAN & GRILL | 7184134842 |               ROCKAWAY BLVD |   11434
+ 41718215 |     MANHATTAN |         251 |                                                         Japanese |                                   YAKITORI TOTTO | 2122454555 |            WEST   55 STREET |   10019
+ 50000095 |     MANHATTAN |         255 |                                                          Chinese |                          NEW JING HUI RESTAURANT | 2122838118 |                 W. 148TH ST |   10039
+ 50044781 |     MANHATTAN |         328 |                                                 CafÃ©/Coffee/Tea |                                 TERREMOTO COFFEE | 2122434300 |                   W 15TH ST |   10011
+ 50056581 |      BROOKLYN |         224 |                                                            Other |                                    THE GUMBO BRO | 2124016944 |                ATLANTIC AVE |   11201
+ 41362423 |        QUEENS |           0 |                                                         American |                      CIBO EXPRESS GOURMET MARKET | 6464835087 |           JFK INTL. AIRPORT |   11430
+ 41252214 |     MANHATTAN |         310 |                                                         American |                                       LAZY POINT | 2124637406 |               SPRING STREET |   10013
+ 41708947 |        QUEENS |        4914 |                                                         American |                         SECRETS GENTLEMAN'S CLUB | 6463533242 |            QUEENS BOULEVARD |   11377
+ 41350559 |         BRONX |          60 |                                                       Hamburgers |           BURGER KING, POPEYES LOUISIANA KITCHEN | 7188223678 |           METROPOLITAN OVAL |   10462
+ 50043150 |     MANHATTAN |         609 |                                                       Sandwiches |                                BETWEEN THE BREAD | 2127651687 |                   W 27TH ST |   10001
+ 50041565 |        QUEENS |        3125 |                                                            Pizza |                                 Sicilia Pizzeria | 3477068525 |                 THOMSON AVE |   11101
+ 50039126 |      BROOKLYN |         201 |                                  Ice Cream, Gelato, Yogurt, Ices |                                DAVEY'S ICE CREAM | 6462458414 |                 BEDFORD AVE |   11211
+ 41186217 |     MANHATTAN |          90 |                                                         American |                                   THE LITTLE OWL | 2127414695 |              BEDFORD STREET |   10014
+ 50044421 |     MANHATTAN |        4961 |                                                         Armenian |                                      GARDEN CAFE | 3478658750 |                    BROADWAY |   10034
+ 50051009 |         BRONX |        2367 |                                                    Pizza/Italian |                               BEST ITALIAN PIZZA | 7189336780 |             GRAND CONCOURSE |   10468
+
+---MORE---
+cqlsh:resto_ny> SELECT name FROM Restaurant;
+
+ name
+--------------------------------------------------
+                                    BOSTON MARKET
+                                 LENIHAN'S SALOON
+                                    BANGKOK HOUSE
+                                TJ'S TASTY CORNER
+                                NATHAN'S HOT DOGS
+                                      YUMMY YUMMY
+                                   KING'S KITCHEN
+                                            CESCA
+                EL GUANACO RESTAURANT & PUPUSERIA
+                                        THE BROOK
+                               LEO'S DELI & GRILL
+                        KAEDE JAPANESE RESTAURANT
+                                      JOHNS PIZZA
+                           RICE & BEANS LECHONERA
+                                   INDIAN EXPRESS
+                         DOUBLETREE GREENHOUSE 36
+                                         VIDAELVA
+                        TK VILLAGE BAKERY COMPANY
+                                              BKB
+                                           SPRING
+                                   DUNKIN' DONUTS
+                                     PLANET WINGS
+                    NEW CHINA RESTAURANT WANG INC
+                                 JIN SUSHI & THAI
+                           JADE ASIAN EXPRESS INC
+                                TIELLA RESTAURANT
+                                           SUBWAY
+                                          MATISSE
+                                     FRESH FRUTII
+                                    PISA PIZZERIA
+                                PATISSERIE CLAUDE
+                                             GROM
+                                        WESTVILLE
+                                 FARMERS PIZZERIA
+     ORGANIC FOOD, NATURAL JUICES AND COFFEE SHOP
+                                          CAFE 11
+ COMMUNITY DINING HALL AT MCKEON HALL FORDAM UNIV
+                              CROWN FRIED CHICKEN
+                                  BROOKLYN CAFE 1
+                            MINT JUICERY AND YOGO
+                                   LA ROSA BAKERY
+                         FAMOUS FAMIGLIA PIZZERIA
+                               FRANCESCO PIZZERIA
+                                 NO. 1 YUMMY TACO
+                             CRESCENT COFFEE SHOP
+                      LA ROYALE BEER BURGER HOUSE
+                                    FAY DA BAKERY
+                                HILLTOP PERK DELI
+                               CONNECTICUT MUFFIN
+                        KENNEDY CHICKEN AND PIZZA
+                              GREENSTREETS SALADS
+                               BLUE BOTTLE COFFEE
+                                        THE TOPAZ
+                                     R & J LOUNGE
+                               SPRINKLES CUPCAKES
+                                   LA GUARIDA BAR
+                               MAMA ROZ SOUL FOOD
+                                  STARBUCK COFFEE
+                                 HONG KONG BAKERY
+                           DAEJI DAEJI KOREAN BBQ
+                                LUISA CHIMICHURRY
+                                   SCALINI FEDELI
+      GREEN APPLE FOOD COURT /LATIN MEXICAN GRILL
+                                           SUBWAY
+                 AUNT BELLA'S REST OF LITTLE NECK
+                                          ALMANAC
+                       BROOKLYN BRIDGE GARDEN BAR
+                                   HUMMUS KITCHEN
+                                 LA NUEVA CANASTA
+                                    DRAGON PALACE
+                                  LITTLE MUENSTER
+                        KELLY COMMONS MARKETPLACE
+                           PICANTERIA EL BOTECITO
+                                      THE CANTINE
+                        BEDFORD CAFE & RESTAURANT
+                                    RUDY'S BAKERY
+                                            JUKAI
+                           SIX BLOCKS BAKERY CAFE
+                                FLUSHING BANGGANE
+                                       JUST SALAD
+                                      NATUREWORKS
+                                           SUBWAY
+                                     TOUT VA BIEN
+                                       FAME DINER
+                        RESTAURANT ASSOCIATES LLC
+                                     NAAN & GRILL
+                                   YAKITORI TOTTO
+                          NEW JING HUI RESTAURANT
+                                 TERREMOTO COFFEE
+                                    THE GUMBO BRO
+                      CIBO EXPRESS GOURMET MARKET
+                                       LAZY POINT
+                         SECRETS GENTLEMAN'S CLUB
+           BURGER KING, POPEYES LOUISIANA KITCHEN
+                                BETWEEN THE BREAD
+                                 Sicilia Pizzeria
+                                DAVEY'S ICE CREAM
+                                   THE LITTLE OWL
+                                      GARDEN CAFE
+                               BEST ITALIAN PIZZA
+
+---MORE---
+cqlsh:resto_ny> SELECT name, borough
+            ... FROM Restaurant
+            ... WHERE id = 41569764;
+
+ name    | borough
+---------+----------
+ BACCHUS | BROOKLYN
+
+(1 rows)
+cqlsh:resto_ny> SELECT inspectiondate, grade
+            ... FROM Inspection
+            ... WHERE idrestaurant = 41569764;
+
+ inspectiondate | grade
+----------------+-------
+     2013-06-27 |  null
+     2013-07-08 |     A
+     2013-12-26 |  null
+     2014-02-05 |     A
+     2014-07-17 |  null
+     2014-08-06 |     A
+     2015-01-08 |     A
+     2016-02-25 |     A
+
+(8 rows)
+cqlsh:resto_ny> SELECT name
+            ... FROM Restaurant
+            ... WHERE cuisinetype = 'French';
+
+ name
+--------------------------------
+                        MATISSE
+                        ALMANAC
+                   TOUT VA BIEN
+                          FELIX
+             CREPES ON COLUMBUS
+               THE BARONESS BAR
+                     THE SIMONE
+                      FP BAKERY
+                  VIN ET FLEURS
+       CAFE BOULUD/BAR PLEIADES
+                        COCOTTE
+                  Bourgeois Pig
+              DELICE & SARRASIN
+               LA TARTE FLAMBEE
+                   JEAN GEORGES
+                     MAISON MAY
+                         DANIEL
+                    SAJU BISTRO
+              LE PAIN QUOTIDIEN
+                     CAFE CLUNY
+                         BIN 71
+                 CREPES CELSTES
+                 JOYCE BAKESHOP
+         THE FOX AND THE CREPES
+                      CAFE LOUP
+                   ROUGE TOMATE
+                    LE PERIGORD
+                 NOGLU NEW YORK
+               BLISS 46  BISTRO
+                       PASCALOU
+                        BUVETTE
+              LE PAIN QUOTIDIEN
+ UNION CLUB OF CITY OF NEW YORK
+                CAFE LUXEMBOURG
+                       TISSERIE
+              LE PAIN QUOTIDIEN
+                      BAGATELLE
+                 PARIS BAGUETTE
+              LE PAIN QUOTIDIEN
+                  CAFE D'ALSACE
+                       KING BEE
+                   LA BERGAMOTE
+         TOCQUEVILLE RESTAURANT
+               BISTRO CHAT NOIR
+                 MADISON BISTRO
+               57TH BELLE HOUSE
+        LA MIRABELLE RESTAURANT
+         LE TRAIN BLEU & B CAFE
+              HUDSON CLEARWATER
+                          CHERI
+                       VAUCLUSE
+               PARDON MY FRENCH
+                 L' ANTAGONISTE
+                 MADAME SOU SOU
+                     THE BOUNTY
+                 DUET BRASSERIE
+                  MAISON KAYSER
+           DIRTY PIERRES BISTRO
+  L'AILE OU LA CUISSE (L'A.O.C)
+                     ABC COCINA
+           FRENCH CAFE GOURMAND
+                 BISTRO VENDOME
+                    LE COQ RICO
+              THE LITTLE PRINCE
+                      LE COUCOU
+                  TURKS & FROGS
+                     MAISON MAY
+                     Le Village
+               DOMAINE WINE BAR
+                         B CAFE
+             LUCIEN RESTAURAUNT
+       SEL ET POIVRE RESTAURANT
+                 PETITE ABEILLE
+                         RAMONA
+                         BOULEY
+                QUATORZE BISTRO
+          BONJOUR CREPES & WINE
+                         CAMAJE
+               CHICKEN PROVENCE
+                      LAFAYETTE
+                  VIVE LA CREPE
+                          ORSAY
+                  CHEZ NAPOLEAN
+                 CHEZ JOSEPHINE
+          LA BONNE SOUPE BISTRO
+           BALTHAZAR RESTAURANT
+                   LA MANGEOIRE
+               LA BOITE EN BOIS
+                     PETIT OVEN
+            CHOKOLAT PATISSERIE
+                    VAN LEEUWEN
+            CANNELLE PATISSERIE
+                      BISTRO SK
+                     MONTMARTRE
+                  VIN SUR VINGT
+              HEADLESS HORSEMAN
+            PETROSSIAN BOUTIQUE
+            BREUKELEN BRASSERIE
+                  GOLDEN CREPES
+                     LE BARATIN
+
+---MORE---
+cqlsh:resto_ny> SELECT name
+            ... FROM Restaurant
+            ... WHERE borough = 'BROOKLYN';
+InvalidRequest: Error from server: code=2200 [Invalid query] message="Cannot execute this query as it might involve data filtering and thus may have unpredictable performance. If you want to execute this query despite the performance unpredictability, use ALLOW FILTERING"
+cqlsh:resto_ny> SELECT name
+            ... FROM Restaurant
+            ... WHERE borough = 'BROOKLYN' ALLOW FILTERING;
+
+ name
+--------------------------------------------
+                          TJ'S TASTY CORNER
+                             KING'S KITCHEN
+                         LEO'S DELI & GRILL
+                           JIN SUSHI & THAI
+                        CROWN FRIED CHICKEN
+                            BROOKLYN CAFE 1
+                       CRESCENT COFFEE SHOP
+                LA ROYALE BEER BURGER HOUSE
+                         CONNECTICUT MUFFIN
+                        GREENSTREETS SALADS
+                                  THE TOPAZ
+                             LA GUARIDA BAR
+                         MAMA ROZ SOUL FOOD
+                           HONG KONG BAKERY
+                 BROOKLYN BRIDGE GARDEN BAR
+                                THE CANTINE
+                              THE GUMBO BRO
+                          DAVEY'S ICE CREAM
+                        CROWN FRIED CHICKEN
+                                THAI TONY'S
+                               CHINA DRAGON
+                           KNAPP BAGEL CAFE
+                     SCHNITZI SCHNITZEL BAR
+                            INDIGO MURPHY'S
+                    EDDIE JR'S SPORT LOUNGE
+                       EL GRAN MAR DE PLATA
+                               MALAY BAKERY
+                EL NUEVO BARZOLA RESTAURANT
+                         PURITAN RESTAURANT
+                          EL CHARRO POBLANO
+                        HOLIDAY INN EXPRESS
+                                     SUBWAY
+                          BREUCKELEN COLONY
+                                SILENT BARN
+                                     BATATA
+                               WHITE CASTLE
+                          BUBBLE TEA- B.B.Q
+                         RED SUN RESTAURANT
+                                    OUTPOST
+                           ROCCO'S PIZZERIA
+                   SAPPORO JAPANESE CUISINE
+                              CAMILA'S CAFE
+                                 ZOMBIE HUT
+                                     SUBWAY
+                              EAST MET WEST
+                                   BOOMWICH
+                                 MCDONALD'S
+                                        KFC
+                NEW HONG KONG RESTAURANT II
+                                SHAKE SHACK
+                              NABLUS SWEETS
+                                WOLF & LAMB
+                            BARCEY'S COFFEE
+                          KALINA RESTAURANT
+                            ARMANDO'S PIZZA
+                        SING WAH RESTAURANT
+              EL TEQUILERO BAR & RESTAURANT
+                                  KONDITORI
+                           SWEETLEAF COFFEE
+                         NEW ZHANG'S GARDEN
+                                   VAQUEROS
+                         LIU'S SHANGHAI INC
+               LA CEMITA MEXICAN GRILL CORP
+                                COURT ORDER
+                      EL PASO MEXICAN GRILL
+                                   SCOPELLO
+ VETERANS OF FOREIGN WARS POST #107 CANTEEN
+                                      RASOI
+                                   MIRAKUYA
+                               AGRA HEIGHTS
+                                HAAGEN-DAZS
+                                 TYGERSHARK
+             COURT STREET GROCERS HERO SHOP
+                                 MUCHMORE'S
+                             DUNKIN' DONUTS
+                             FAMILY KITCHEN
+                       ANARKALI INDIAN FOOD
+                                        GFC
+        TONY'S PIZZA, JERK CHICKEN AND FISH
+                       PETITE FLEURY BAKERY
+                                    PIQUANT
+                    CHEZ MACOULE RESTAURANT
+                    FOOTPRINTS CAFE EXPRESS
+                                      PANDA
+                             DUNKIN' DONUTS
+                   KINARA INDIAN RESTAURANT
+                         TEPANGO RESTAURANT
+                                   FRANNY'S
+                               FRANKIES 457
+                                   re.union
+                                   JAM ROCK
+                   983 BUSHWICK LIVING ROOM
+                              PROPELLERHEAD
+                              HOPE & ANCHOR
+                                IKHOFI CAFE
+                                   THE VALE
+                         YOSSIS GLATT SUSHI
+                                 BLANK CAFE
+                                   KI SUSHI
+                                     SUBWAY
+
+---MORE---
+Microsoft Windows [Version 10.0.26200.8246]
+(c) Microsoft Corporation. All rights reserved.
+
+C:\Users\kenwq\.docker>docker start mon-cassandra
+mon-cassandra
+
+C:\Users\kenwq\.docker>docker exec -it mon-cassandra cqlsh
+
+ATTENTION: All commands will be saved to history file: /root/.cassandra/cqlsh_history
+This may include sensitive information such as passwords.
+To disable history, use --disable-history or set 'disabled = true' in the [history] section of cqlshrc.
+See https://cassandra.apache.org/doc/latest/tools/cqlsh.html for more information.
+
+Connected to Test Cluster at 127.0.0.1:9042
+[cqlsh 6.2.0 | Cassandra 5.0.8 | CQL spec 3.4.7 | Native protocol v5]
+Use HELP for help.
+cqlsh>
+cqlsh> USE resto_NY;
+cqlsh:resto_ny> SELECT grade, score
+            ... FROM Inspection
+            ... WHERE idrestaurant = 41569764 AND score >= 10 ALLOW FILTERING;
+
+ grade | score
+-------+-------
+  null |    19
+     A |    10
+
+(2 rows)
+cqlsh:resto_ny> SELECT grade
+            ... FROM Inspection
+            ... WHERE score > 30 ALLOW FILTERING;
+
+ grade
+----------------
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+ Not Yet Graded
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+              C
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+           null
+
+---MORE---
+cqlsh:resto_ny> SELECT count(*)
+            ... FROM Inspection
+            ... WHERE score > 30 ALLOW FILTERING;
+
+ count
+-------
+  8718
+
+(1 rows)
+
+Warnings :
+Aggregation query used without partition key
+
+Read 1718 live rows and 1171 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE score > 30 LIMIT 100 ALLOW FILTERING; token -9005055030814471432 (see tombstone_warn_threshold)
+
+Read 1788 live rows and 1316 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41411067) AND score > 30 LIMIT 100 ALLOW FILTERING; token -8774123044264856006 (see tombstone_warn_threshold)
+
+Read 1573 live rows and 1118 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41471562) AND score > 30 LIMIT 100 ALLOW FILTERING; token -8566827494747366057 (see tombstone_warn_threshold)
+
+Read 1712 live rows and 1227 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50050734) AND score > 30 LIMIT 100 ALLOW FILTERING; token -8357054614897503535 (see tombstone_warn_threshold)
+
+Read 1739 live rows and 1156 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50006541) AND score > 30 LIMIT 100 ALLOW FILTERING; token -8148241714029010451 (see tombstone_warn_threshold)
+
+Read 1851 live rows and 1247 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50016423) AND score > 30 LIMIT 100 ALLOW FILTERING; token -7918615426615646744 (see tombstone_warn_threshold)
+
+Read 1816 live rows and 1353 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41659848) AND score > 30 LIMIT 100 ALLOW FILTERING; token -7713577408996234801 (see tombstone_warn_threshold)
+
+Read 1624 live rows and 1073 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41265263) AND score > 30 LIMIT 100 ALLOW FILTERING; token -7536417745604687286 (see tombstone_warn_threshold)
+
+Read 1678 live rows and 1169 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41703681) AND score > 30 LIMIT 100 ALLOW FILTERING; token -7307664890767384541 (see tombstone_warn_threshold)
+
+Read 1541 live rows and 1082 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41703285) AND score > 30 LIMIT 100 ALLOW FILTERING; token -7120112762752804356 (see tombstone_warn_threshold)
+
+Read 1919 live rows and 1402 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41130552) AND score > 30 LIMIT 100 ALLOW FILTERING; token -6877909117259049680 (see tombstone_warn_threshold)
+
+Read 1622 live rows and 1146 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41460880) AND score > 30 LIMIT 100 ALLOW FILTERING; token -6647259713269815238 (see tombstone_warn_threshold)
+
+Read 1617 live rows and 1176 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41322652) AND score > 30 LIMIT 100 ALLOW FILTERING; token -6467198025449339434 (see tombstone_warn_threshold)
+
+Read 1682 live rows and 1146 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41457424) AND score > 30 LIMIT 100 ALLOW FILTERING; token -6129241754353858986 (see tombstone_warn_threshold)
+
+Read 1772 live rows and 1255 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40729819) AND score > 30 LIMIT 100 ALLOW FILTERING; token -5897277220582238523 (see tombstone_warn_threshold)
+
+Read 1589 live rows and 1125 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41609186) AND score > 30 LIMIT 100 ALLOW FILTERING; token -5706659593195058473 (see tombstone_warn_threshold)
+
+Read 1721 live rows and 1168 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41473978) AND score > 30 LIMIT 100 ALLOW FILTERING; token -5510477372308827289 (see tombstone_warn_threshold)
+
+Read 1727 live rows and 1208 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41008641) AND score > 30 LIMIT 100 ALLOW FILTERING; token -5297511614234543189 (see tombstone_warn_threshold)
+
+Read 1492 live rows and 1124 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41472366) AND score > 30 LIMIT 100 ALLOW FILTERING; token -5116291143949851186 (see tombstone_warn_threshold)
+
+Read 1777 live rows and 1198 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50010430) AND score > 30 LIMIT 100 ALLOW FILTERING; token -4896564682115685788 (see tombstone_warn_threshold)
+
+Read 1653 live rows and 1171 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41678553) AND score > 30 LIMIT 100 ALLOW FILTERING; token -4672336072138498229 (see tombstone_warn_threshold)
+
+Read 1942 live rows and 1268 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41640311) AND score > 30 LIMIT 100 ALLOW FILTERING; token -4416262450252612789 (see tombstone_warn_threshold)
+
+Read 1810 live rows and 1237 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41632998) AND score > 30 LIMIT 100 ALLOW FILTERING; token -4193396974767338633 (see tombstone_warn_threshold)
+
+Read 1839 live rows and 1257 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50004673) AND score > 30 LIMIT 100 ALLOW FILTERING; token -3783616246386420542 (see tombstone_warn_threshold)
+
+Read 1798 live rows and 1196 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41086217) AND score > 30 LIMIT 100 ALLOW FILTERING; token -3537912153632364442 (see tombstone_warn_threshold)
+
+Read 1614 live rows and 1176 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41474967) AND score > 30 LIMIT 100 ALLOW FILTERING; token -3358401999371484999 (see tombstone_warn_threshold)
+
+Read 1480 live rows and 1143 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40941277) AND score > 30 LIMIT 100 ALLOW FILTERING; token -3000635730352150259 (see tombstone_warn_threshold)
+
+Read 1819 live rows and 1256 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41682968) AND score > 30 LIMIT 100 ALLOW FILTERING; token -2773389762345625339 (see tombstone_warn_threshold)
+
+Read 1667 live rows and 1226 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41513768) AND score > 30 LIMIT 100 ALLOW FILTERING; token -2578584866677782698 (see tombstone_warn_threshold)
+
+Read 1754 live rows and 1183 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40380253) AND score > 30 LIMIT 100 ALLOW FILTERING; token -2371932389331501477 (see tombstone_warn_threshold)
+
+Read 1610 live rows and 1173 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41086102) AND score > 30 LIMIT 100 ALLOW FILTERING; token -2000556474627288995 (see tombstone_warn_threshold)
+
+Read 1662 live rows and 1092 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40660124) AND score > 30 LIMIT 100 ALLOW FILTERING; token -1805099091377990926 (see tombstone_warn_threshold)
+
+Read 1570 live rows and 1144 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41390570) AND score > 30 LIMIT 100 ALLOW FILTERING; token -1594206269482258321 (see tombstone_warn_threshold)
+
+Read 1537 live rows and 1096 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50002782) AND score > 30 LIMIT 100 ALLOW FILTERING; token -1225233946029853969 (see tombstone_warn_threshold)
+
+Read 1961 live rows and 1309 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41509686) AND score > 30 LIMIT 100 ALLOW FILTERING; token -958286155177942581 (see tombstone_warn_threshold)
+
+Read 1872 live rows and 1255 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41461985) AND score > 30 LIMIT 100 ALLOW FILTERING; token -717675223282373584 (see tombstone_warn_threshold)
+
+Read 1547 live rows and 1078 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40849580) AND score > 30 LIMIT 100 ALLOW FILTERING; token -536334066631944033 (see tombstone_warn_threshold)
+
+Read 1876 live rows and 1317 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40399329) AND score > 30 LIMIT 100 ALLOW FILTERING; token -322076827219286156 (see tombstone_warn_threshold)
+
+Read 1731 live rows and 1182 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50046787) AND score > 30 LIMIT 100 ALLOW FILTERING; token -131924180945119354 (see tombstone_warn_threshold)
+
+Read 1766 live rows and 1242 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40781636) AND score > 30 LIMIT 100 ALLOW FILTERING; token 86094914829897937 (see tombstone_warn_threshold)
+
+Read 1776 live rows and 1225 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41241802) AND score > 30 LIMIT 100 ALLOW FILTERING; token 315750902484491006 (see tombstone_warn_threshold)
+
+Read 2067 live rows and 1447 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50055290) AND score > 30 LIMIT 100 ALLOW FILTERING; token 567463002683128240 (see tombstone_warn_threshold)
+
+Read 1634 live rows and 1139 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41649373) AND score > 30 LIMIT 100 ALLOW FILTERING; token 778880422478504475 (see tombstone_warn_threshold)
+
+Read 1932 live rows and 1313 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50015826) AND score > 30 LIMIT 100 ALLOW FILTERING; token 1210884393522051842 (see tombstone_warn_threshold)
+
+Read 2046 live rows and 1429 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50005480) AND score > 30 LIMIT 100 ALLOW FILTERING; token 1465001129570917567 (see tombstone_warn_threshold)
+
+Read 1847 live rows and 1241 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41683811) AND score > 30 LIMIT 100 ALLOW FILTERING; token 1712172046488966655 (see tombstone_warn_threshold)
+
+Read 2055 live rows and 1523 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41545589) AND score > 30 LIMIT 100 ALLOW FILTERING; token 1958005952672467856 (see tombstone_warn_threshold)
+
+Read 1490 live rows and 1025 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41566594) AND score > 30 LIMIT 100 ALLOW FILTERING; token 2138942712700333202 (see tombstone_warn_threshold)
+
+Read 1597 live rows and 1156 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40395310) AND score > 30 LIMIT 100 ALLOW FILTERING; token 2321282105113951850 (see tombstone_warn_threshold)
+
+Read 1983 live rows and 1269 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41307738) AND score > 30 LIMIT 100 ALLOW FILTERING; token 2542376608207260338 (see tombstone_warn_threshold)
+
+Read 1738 live rows and 1173 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41697391) AND score > 30 LIMIT 100 ALLOW FILTERING; token 2758593653617603003 (see tombstone_warn_threshold)
+
+Read 1896 live rows and 1344 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41319906) AND score > 30 LIMIT 100 ALLOW FILTERING; token 3010487563101375907 (see tombstone_warn_threshold)
+
+Read 1966 live rows and 1322 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50011289) AND score > 30 LIMIT 100 ALLOW FILTERING; token 3443136098345932929 (see tombstone_warn_threshold)
+
+Read 1692 live rows and 1134 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50037452) AND score > 30 LIMIT 100 ALLOW FILTERING; token 3634513037262907624 (see tombstone_warn_threshold)
+
+Read 2141 live rows and 1441 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50003580) AND score > 30 LIMIT 100 ALLOW FILTERING; token 3882736860990422144 (see tombstone_warn_threshold)
+
+Read 1949 live rows and 1299 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40370168) AND score > 30 LIMIT 100 ALLOW FILTERING; token 4122263451803782272 (see tombstone_warn_threshold)
+
+Read 1927 live rows and 1346 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41696753) AND score > 30 LIMIT 100 ALLOW FILTERING; token 4334075676782559612 (see tombstone_warn_threshold)
+
+Read 1610 live rows and 1168 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50038532) AND score > 30 LIMIT 100 ALLOW FILTERING; token 4517748917048038085 (see tombstone_warn_threshold)
+
+Read 2070 live rows and 1383 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50015939) AND score > 30 LIMIT 100 ALLOW FILTERING; token 4797738201160923704 (see tombstone_warn_threshold)
+
+Read 1652 live rows and 1087 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50018994) AND score > 30 LIMIT 100 ALLOW FILTERING; token 4996656988849815071 (see tombstone_warn_threshold)
+
+Read 1728 live rows and 1182 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50043033) AND score > 30 LIMIT 100 ALLOW FILTERING; token 5208647845290818474 (see tombstone_warn_threshold)
+
+Read 2101 live rows and 1401 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40668700) AND score > 30 LIMIT 100 ALLOW FILTERING; token 5655762046852510337 (see tombstone_warn_threshold)
+
+Read 2030 live rows and 1378 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50038123) AND score > 30 LIMIT 100 ALLOW FILTERING; token 5906902918353422583 (see tombstone_warn_threshold)
+
+Read 1585 live rows and 1046 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41416264) AND score > 30 LIMIT 100 ALLOW FILTERING; token 6114385808548918595 (see tombstone_warn_threshold)
+
+Read 1943 live rows and 1368 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41021991) AND score > 30 LIMIT 100 ALLOW FILTERING; token 6359916363854419343 (see tombstone_warn_threshold)
+
+Read 1607 live rows and 1109 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41647571) AND score > 30 LIMIT 100 ALLOW FILTERING; token 6585754728842466479 (see tombstone_warn_threshold)
+
+Read 1792 live rows and 1229 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40903960) AND score > 30 LIMIT 100 ALLOW FILTERING; token 6811894247607172000 (see tombstone_warn_threshold)
+
+Read 1813 live rows and 1289 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(50050279) AND score > 30 LIMIT 100 ALLOW FILTERING; token 7040810677409441429 (see tombstone_warn_threshold)
+
+Read 1890 live rows and 1289 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41252980) AND score > 30 LIMIT 100 ALLOW FILTERING; token 7262640179267608637 (see tombstone_warn_threshold)
+
+Read 1767 live rows and 1178 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41400593) AND score > 30 LIMIT 100 ALLOW FILTERING; token 7482649850128045661 (see tombstone_warn_threshold)
+
+Read 1610 live rows and 1119 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41361062) AND score > 30 LIMIT 100 ALLOW FILTERING; token 7652651959714938279 (see tombstone_warn_threshold)
+
+Read 1551 live rows and 1076 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40813994) AND score > 30 LIMIT 100 ALLOW FILTERING; token 7845897234984076270 (see tombstone_warn_threshold)
+
+Read 1759 live rows and 1197 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41674382) AND score > 30 LIMIT 100 ALLOW FILTERING; token 8069246296749600067 (see tombstone_warn_threshold)
+
+Read 1655 live rows and 1162 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41671229) AND score > 30 LIMIT 100 ALLOW FILTERING; token 8257364104145695333 (see tombstone_warn_threshold)
+
+Read 1421 live rows and 1037 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41297129) AND score > 30 LIMIT 100 ALLOW FILTERING; token 8421365713030494582 (see tombstone_warn_threshold)
+
+Read 1574 live rows and 1095 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41709800) AND score > 30 LIMIT 100 ALLOW FILTERING; token 8613326374085266173 (see tombstone_warn_threshold)
+
+Read 1685 live rows and 1169 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41454940) AND score > 30 LIMIT 100 ALLOW FILTERING; token 8823892506102209121 (see tombstone_warn_threshold)
+
+Read 1716 live rows and 1213 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(41693861) AND score > 30 LIMIT 100 ALLOW FILTERING; token 9021635165868129036 (see tombstone_warn_threshold)
+
+Read 1537 live rows and 1051 tombstone cells for query SELECT score FROM resto_ny.inspection WHERE token(idrestaurant) >= token(40597074) AND score > 30 LIMIT 100 ALLOW FILTERING; token 9196236825289067809 (see tombstone_warn_threshold)
+
+cqlsh:resto_ny>
